@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar dependencias
+        run: pip install -e ".[ui,dev]"
+      - name: Lint (ruff)
+        run: |
+          ruff check src tests ui
+          ruff format --check src tests ui
+      - name: Tests (pytest)
+        # Los tests usan datos de muestra y un cliente de LLM simulado:
+        # no necesitan red ni ANTHROPIC_API_KEY.
+        run: pytest -q
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir imágenes
+        run: docker compose build
+      - name: Prueba de humo con datos de muestra
+        run: |
+          RAILCONTROL_DATA_MODE=sample docker compose up -d api
+          for i in $(seq 1 30); do
+            curl -fs http://localhost:8000/health && break
+            sleep 2
+          done
+          curl -fs http://localhost:8000/api/state/summary
+          curl -fs http://localhost:8000/metrics | grep railcontrol_trains_active
+      - name: Parar servicios
+        if: always()
+        run: docker compose down -v
