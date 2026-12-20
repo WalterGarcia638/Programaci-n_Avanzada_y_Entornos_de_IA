@@ -31,6 +31,9 @@ jobs:
   docker:
     needs: test
     runs-on: ubuntu-latest
+    env:
+      # Valor solo para la prueba efímera de CI; compose exige que esté definido.
+      GRAFANA_ADMIN_PASSWORD: ci-only-throwaway
     steps:
       - uses: actions/checkout@v4
       - name: Construir imágenes

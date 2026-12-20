@@ -6,11 +6,12 @@ Arranque: ``uvicorn railcontrol.api.main:app`` (o ``python -m railcontrol``).
 from __future__ import annotations
 
 import logging
+import secrets
 import time
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import PlainTextResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
@@ -172,10 +173,23 @@ def create_app(services: Services | None = None, *, background: bool = True) -> 
             "sources": [x.model_dump() for x in snap.sources],
         }
 
-    @app.post("/api/ingest")
-    async def ingest(s: Services = Depends(svc)) -> dict:
-        snap = await run_in_threadpool(s.ingestion.refresh)
+    @app.post("/api/ingest", responses={401: {"description": "Token no válido"}})
+    async def ingest(
+        x_admin_token: str | None = Header(default=None),
+        s: Services = Depends(svc),
+    ) -> dict:
+        expected = s.settings.admin_token
+        if expected and not secrets.compare_digest(x_admin_token or "", expected):
+            raise HTTPException(401, "Token de administración no válido.")
+        # Enfriamiento: no se repite la ingesta si el dato es reciente, para no
+        # superar los límites de uso de las APIs externas.
+        refreshed = False
+        if s.ingestion.data_age_s() >= s.settings.ingest_cooldown_s:
+            await run_in_threadpool(s.ingestion.refresh)
+            refreshed = True
+        snap = s.ingestion.snapshot
         return {
+            "refreshed": refreshed,
             "mode": snap.mode,
             "trains": len(snap.trains),
             "incidents": len(snap.incidents),

@@ -45,9 +45,12 @@ propio sistema.
 ### Opción A · Docker (un solo comando)
 
 ```bash
-cp .env.example .env          # opcional: añade ANTHROPIC_API_KEY
+cp .env.example .env          # define GRAFANA_ADMIN_PASSWORD (obligatoria); opcional: ANTHROPIC_API_KEY
 docker compose up --build
 ```
+
+Los puertos se publican solo en `127.0.0.1`. Para forzar ingestas desde fuera de
+la UI, define `RAILCONTROL_ADMIN_TOKEN` y envíalo en la cabecera `X-Admin-Token`.
 
 - UI: http://localhost:8501
 - API y documentación OpenAPI: http://localhost:8000/docs
@@ -100,7 +103,7 @@ Todas las opciones están en [`src/railcontrol/config.py`](src/railcontrol/confi
 | GET | `/api/incidents?only_affecting=` | Incidencias activas |
 | GET | `/api/anomalies?min_severity=` | Anomalías detectadas |
 | GET | `/api/sources` | Estado de las fuentes y atribución |
-| POST | `/api/ingest` | Fuerza una ingesta |
+| POST | `/api/ingest` | Fuerza una ingesta (token opcional `X-Admin-Token`; como mucho una cada 20 s) |
 | POST | `/api/chat` | Pregunta al agente `{question, history}` |
 | POST | `/api/agent/briefing` | Informe de situación priorizado |
 | GET | `/api/kb/documents`, `/api/kb/search?q=` | Base de conocimiento |
@@ -130,7 +133,7 @@ tests/                 Pruebas unitarias y de integración (pytest)
 ## Pruebas y calidad
 
 ```bash
-make test                     # 49 tests: datos, anomalías, RAG, guardrails, agente y API
+make test                     # 51 tests: datos, anomalías, RAG, guardrails, agente y API
 make lint                     # ruff
 ```
 

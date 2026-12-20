@@ -68,6 +68,10 @@ class Settings(BaseSettings):
     api_host: str = "0.0.0.0"
     api_port: int = 8000
     api_url: str = "http://localhost:8000"  # usada por la UI
+    # Si se define, POST /api/ingest exige la cabecera X-Admin-Token con este valor.
+    admin_token: str | None = None
+    # Tiempo mínimo entre ingestas forzadas (protege los límites de las APIs externas).
+    ingest_cooldown_s: int = Field(default=20, ge=0)
     log_level: str = "INFO"
 
 

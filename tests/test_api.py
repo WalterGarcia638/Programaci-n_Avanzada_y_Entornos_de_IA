@@ -51,3 +51,21 @@ def test_metrics_exposed(client):
     mon = client.get("/api/monitoring").json()
     assert mon["metrics"]["http"]["requests"] > 0
     assert mon["series"]
+
+
+def test_ingest_cooldown_skips_recent_refresh(client):
+    # El fixture acaba de refrescar: dentro del enfriamiento no se repite la ingesta.
+    body = client.post("/api/ingest").json()
+    assert body["refreshed"] is False
+    assert body["trains"] > 0
+
+
+def test_ingest_requires_token_when_configured(settings, store):
+    settings.admin_token = "secreto"
+    settings.ingest_cooldown_s = 0
+    services = build_services(settings, store=store)
+    with TestClient(create_app(services, background=False)) as c:
+        assert c.post("/api/ingest").status_code == 401
+        assert c.post("/api/ingest", headers={"X-Admin-Token": "otro"}).status_code == 401
+        ok = c.post("/api/ingest", headers={"X-Admin-Token": "secreto"})
+        assert ok.status_code == 200 and ok.json()["refreshed"] is True

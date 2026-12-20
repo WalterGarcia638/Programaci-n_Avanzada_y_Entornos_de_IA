@@ -6,6 +6,7 @@ y el backend se pueden desplegar y escalar por separado.
 
 from __future__ import annotations
 
+import html
 import os
 
 import httpx
@@ -14,6 +15,7 @@ import pydeck as pdk
 import streamlit as st
 
 API_URL = os.getenv("RAILCONTROL_API_URL", "http://localhost:8000").rstrip("/")
+ADMIN_TOKEN = os.getenv("RAILCONTROL_ADMIN_TOKEN") or None
 SEV_COLORS = {
     "critica": [200, 30, 45],
     "alta": [235, 120, 20],
@@ -33,7 +35,8 @@ def api_get(path: str, **params):
 
 
 def api_post(path: str, payload: dict | None = None, timeout: float = 300):
-    r = httpx.post(f"{API_URL}{path}", json=payload or {}, timeout=timeout)
+    headers = {"X-Admin-Token": ADMIN_TOKEN} if ADMIN_TOKEN else {}
+    r = httpx.post(f"{API_URL}{path}", json=payload or {}, headers=headers, timeout=timeout)
     r.raise_for_status()
     return r.json()
 
@@ -46,6 +49,11 @@ def load_state():
         "incidents": api_get("/api/incidents")["incidents"],
         "anomalies": api_get("/api/anomalies")["anomalies"],
     }
+
+
+def esc(value) -> str:
+    """Escapa datos de fuentes externas antes de insertarlos en el HTML del tooltip."""
+    return html.escape(str(value), quote=True)
 
 
 def delay_color(delay) -> list[int]:
@@ -127,8 +135,9 @@ def render_panel() -> None:
             trains["color"] = trains["delay_min"].apply(delay_color)
             trains["label"] = trains.apply(
                 lambda r: (
-                    f"{r['product']} {r['id']}<br/>{r['origin'] or '?'} → {r['destination'] or '?'}"
-                    f"<br/>Retraso: {r['delay_min'] if pd.notna(r['delay_min']) else '?'} min"
+                    f"{esc(r['product'])} {esc(r['id'])}<br/>{esc(r['origin'] or '?')} → "
+                    f"{esc(r['destination'] or '?')}"
+                    f"<br/>Retraso: {esc(r['delay_min']) if pd.notna(r['delay_min']) else '?'} min"
                 ),
                 axis=1,
             )
@@ -148,7 +157,7 @@ def render_panel() -> None:
         if "Anomalías" in show and not anomalies.empty:
             anomalies["color"] = anomalies["severity"].map(lambda x: [*SEV_COLORS[x], 90])
             anomalies["label"] = anomalies.apply(
-                lambda r: f"⚠️ {SEV_LABEL[r['severity']]}<br/>{r['title']}", axis=1
+                lambda r: f"⚠️ {SEV_LABEL[r['severity']]}<br/>{esc(r['title'])}", axis=1
             )
             layers.append(
                 pdk.Layer(
@@ -164,7 +173,7 @@ def render_panel() -> None:
                 )
             )
         inc_points = [
-            {"lat": st_["lat"], "lon": st_["lon"], "label": f"🚧 {i['title']}<br/>{st_['name']}"}
+            {"lat": st_["lat"], "lon": st_["lon"], "label": f"🚧 {esc(i['title'])}<br/>{esc(st_['name'])}"}
             for i in state["incidents"]
             for st_ in i["stations"][:1]
             if st_.get("lat") is not None

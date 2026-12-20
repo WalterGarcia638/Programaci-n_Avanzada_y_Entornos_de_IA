@@ -1,8 +1,11 @@
 # Arranque completo con un único comando:  docker compose up --build
+# Requiere GRAFANA_ADMIN_PASSWORD en .env (ver .env.example).
 #   UI:          http://localhost:8501
 #   API (docs):  http://localhost:8000/docs
 #   Prometheus:  http://localhost:9090
-#   Grafana:     http://localhost:3000  (usuario admin / contraseña en GRAFANA_ADMIN_PASSWORD)
+#   Grafana:     http://localhost:3000  (usuario admin / contraseña GRAFANA_ADMIN_PASSWORD)
+#
+# Los puertos se publican solo en 127.0.0.1: no son accesibles desde otras máquinas.
 
 services:
   api:
@@ -17,7 +20,7 @@ services:
     volumes:
       - railcontrol-data:/app/data
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     restart: unless-stopped
 
   ui:
@@ -26,8 +29,9 @@ services:
       dockerfile: docker/Dockerfile.ui
     environment:
       RAILCONTROL_API_URL: http://api:8000
+      RAILCONTROL_ADMIN_TOKEN: ${RAILCONTROL_ADMIN_TOKEN:-}
     ports:
-      - "8501:8501"
+      - "127.0.0.1:8501:8501"
     depends_on:
       api:
         condition: service_healthy
@@ -39,7 +43,7 @@ services:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     depends_on:
       - api
     restart: unless-stopped
@@ -47,13 +51,13 @@ services:
   grafana:
     image: grafana/grafana:11.4.0
     environment:
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-cambia-esta-clave}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Define GRAFANA_ADMIN_PASSWORD en .env}
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - grafana-data:/var/lib/grafana
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       - prometheus
     restart: unless-stopped
