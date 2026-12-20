@@ -53,11 +53,40 @@ def test_metrics_exposed(client):
     assert mon["series"]
 
 
-def test_ingest_cooldown_skips_recent_refresh(client):
-    # El fixture acaba de refrescar: dentro del enfriamiento no se repite la ingesta.
+def test_ingest_cooldown_skips_second_request(client):
+    assert client.post("/api/ingest").json()["refreshed"] is True
     body = client.post("/api/ingest").json()
     assert body["refreshed"] is False
     assert body["trains"] > 0
+
+
+def test_manual_refresh_is_atomic_under_concurrency(ingestion, monkeypatch):
+    import threading
+    import time
+
+    calls = []
+    monkeypatch.setattr(ingestion, "refresh", lambda: (calls.append(1), time.sleep(0.2)))
+    results = []
+    threads = [
+        threading.Thread(target=lambda: results.append(ingestion.try_manual_refresh(60))) for _ in range(10)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(calls) == 1
+    assert results.count(True) == 1
+
+
+def test_failed_refresh_still_counts_for_cooldown(ingestion, monkeypatch):
+    def boom():
+        raise RuntimeError("fuentes caídas")
+
+    monkeypatch.setattr(ingestion, "refresh", boom)
+    with pytest.raises(RuntimeError):
+        ingestion.try_manual_refresh(60)
+    # El intento fallido cuenta: la siguiente petición no vuelve a llamar a las fuentes.
+    assert ingestion.try_manual_refresh(60) is False
 
 
 def test_ingest_requires_token_when_configured(settings, store):

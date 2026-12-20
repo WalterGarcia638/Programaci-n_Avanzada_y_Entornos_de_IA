@@ -181,12 +181,9 @@ def create_app(services: Services | None = None, *, background: bool = True) -> 
         expected = s.settings.admin_token
         if expected and not secrets.compare_digest(x_admin_token or "", expected):
             raise HTTPException(401, "Token de administración no válido.")
-        # Enfriamiento: no se repite la ingesta si el dato es reciente, para no
-        # superar los límites de uso de las APIs externas.
-        refreshed = False
-        if s.ingestion.data_age_s() >= s.settings.ingest_cooldown_s:
-            await run_in_threadpool(s.ingestion.refresh)
-            refreshed = True
+        # Enfriamiento atómico (candado + último intento) para no superar los
+        # límites de uso de las APIs externas; ver IngestionService.try_manual_refresh.
+        refreshed = await run_in_threadpool(s.ingestion.try_manual_refresh, s.settings.ingest_cooldown_s)
         snap = s.ingestion.snapshot
         return {
             "refreshed": refreshed,

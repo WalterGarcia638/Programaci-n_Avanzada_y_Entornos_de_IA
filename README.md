@@ -133,7 +133,7 @@ tests/                 Pruebas unitarias y de integración (pytest)
 ## Pruebas y calidad
 
 ```bash
-make test                     # 51 tests: datos, anomalías, RAG, guardrails, agente y API
+make test                     # 53 tests: datos, anomalías, RAG, guardrails, agente y API
 make lint                     # ruff
 ```
 

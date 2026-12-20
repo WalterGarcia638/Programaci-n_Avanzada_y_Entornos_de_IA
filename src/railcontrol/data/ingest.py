@@ -78,6 +78,9 @@ class IngestionService:
         self._anomalies: list[Anomaly] = []
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        # Control de ingestas forzadas desde la API (independiente de la edad del dato).
+        self._manual_lock = threading.Lock()
+        self._last_manual_attempt: float | None = None
 
     # ------------------------------------------------------------ estado --
     @property
@@ -189,6 +192,26 @@ class IngestionService:
         age = (datetime.now(UTC) - self._snapshot.taken_at).total_seconds()
         metrics.DATA_AGE.set(age)
         return age
+
+    def try_manual_refresh(self, cooldown_s: float) -> bool:
+        """Ingesta forzada con enfriamiento. Devuelve True si se ha lanzado.
+
+        - Si ya hay una ingesta forzada en curso, no espera: devuelve False.
+        - El enfriamiento cuenta desde el último *intento* (reloj monotónico),
+          se registre antes de llamar a las fuentes y tanto si acaba bien como mal,
+          de modo que los fallos no anulan el límite.
+        """
+        if not self._manual_lock.acquire(blocking=False):
+            return False
+        try:
+            now = time.monotonic()
+            if self._last_manual_attempt is not None and now - self._last_manual_attempt < cooldown_s:
+                return False
+            self._last_manual_attempt = now
+            self.refresh()
+            return True
+        finally:
+            self._manual_lock.release()
 
     # -------------------------------------------------------- bucle fondo --
     def start_background(self) -> None:
