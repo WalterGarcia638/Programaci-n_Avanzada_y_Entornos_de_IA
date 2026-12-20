@@ -1,0 +1,13 @@
+# Entorno virtual (no se sube al repositorio)
+.venv/
+
+# Python / Jupyter
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Enunciado y solución publicada por el profesorado (no forman parte de la entrega)
+Mandato/
+
+# Sistema
+.DS_Store

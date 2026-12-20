@@ -1,0 +1,15 @@
+# Datos y análisis
+pandas>=2.2
+numpy>=2.0
+matplotlib>=3.9
+seaborn>=0.13
+
+# Preparación para modelado
+scikit-learn>=1.5
+
+# Dashboard (opcional del laboratorio)
+shiny>=1.2
+
+# Notebook
+ipykernel>=6.29
+jupyterlab>=4.2

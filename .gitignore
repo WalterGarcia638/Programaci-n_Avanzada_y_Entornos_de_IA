@@ -10,3 +10,7 @@ __pycache__/
 .DS_Store
 .vscode/
 .idea/
+
+# Material personal y del profesorado: nunca se sube.
+pendientes.md
+Mandato/

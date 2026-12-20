@@ -1,0 +1,15 @@
+# Scraping
+requests>=2.32
+beautifulsoup4>=4.12
+
+# Procesamiento y análisis
+pandas>=2.2
+matplotlib>=3.9
+seaborn>=0.13
+
+# App
+streamlit>=1.40
+
+# Notebook (ejecutar el .ipynb desde el IDE o con JupyterLab)
+ipykernel>=6.29
+nbclient>=0.10

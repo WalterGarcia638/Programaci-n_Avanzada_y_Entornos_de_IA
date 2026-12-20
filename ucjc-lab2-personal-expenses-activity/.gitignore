@@ -1,0 +1,12 @@
+# Entorno y cachés
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
+
+# Material del profesorado (enunciado y solución): no se publica
+Mandato/
+src/lab2_gastos_personales-solved.ipynb
+Laboratorio2_enunciado.docx
+~$*.docx
+archive.zip

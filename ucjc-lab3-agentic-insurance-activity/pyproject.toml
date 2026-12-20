@@ -1,0 +1,13 @@
+[project]
+name = "analista-partes"
+version = "1.0.0"
+description = "Analista de partes de siniestro con agentes de IA (CrewAI), MCP y RAG - Laboratorio 3"
+requires-python = ">=3.10,<3.14"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]

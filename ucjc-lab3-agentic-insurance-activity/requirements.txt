@@ -1,0 +1,20 @@
+# Agentes
+crewai[anthropic]>=1.15
+crewai-tools[mcp]>=1.15
+
+# Servidor MCP
+fastmcp>=3.4
+
+# RAG
+chromadb>=1.5
+fastembed>=0.10
+pypdf>=7.0
+
+# Modelos y configuración
+pydantic>=2.11
+python-dotenv>=1.0
+
+# Desarrollo
+pytest>=8.0
+ruff>=0.15
+reportlab>=4.0   # solo para scripts/generar_etiquetas.py (regenera los datos de la actividad)
