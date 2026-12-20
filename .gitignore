@@ -1,23 +1,12 @@
-# Entorno y secretos
+# Reglas comunes a todos los proyectos del repositorio.
+# Cada proyecto puede tener además su propio .gitignore en su carpeta.
 .venv/
+venv/
 .env
-*.env
-!.env.example
-
-# Python
 __pycache__/
 *.py[cod]
-*.egg-info/
 .pytest_cache/
 .ruff_cache/
-build/
-dist/
-
-# Datos generados en ejecución (la muestra de data/sample sí se versiona)
-data/*.db
-data/*.db-*
-
-# Editores / SO
+.DS_Store
 .vscode/
 .idea/
-.DS_Store

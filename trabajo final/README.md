@@ -42,6 +42,13 @@ propio sistema.
 
 ## Puesta en marcha
 
+Este proyecto vive en la carpeta `trabajo final/` del repositorio. Todos los
+comandos se ejecutan desde ahí:
+
+```bash
+cd "trabajo final"
+```
+
 ### Opción A · Docker (un solo comando)
 
 ```bash
@@ -127,7 +134,7 @@ data/sample/           Muestra real de las fuentes (modo sin conexión y tests)
 monitoring/            Prometheus y Grafana (datasource + dashboard)
 docker/                Dockerfiles de API y UI
 tests/                 Pruebas unitarias y de integración (pytest)
-.github/workflows/     CI: lint, tests, build y prueba de humo con Docker
+../.github/workflows/  CI (en la raíz del repo): lint, tests, build y prueba de humo
 ```
 
 ## Pruebas y calidad

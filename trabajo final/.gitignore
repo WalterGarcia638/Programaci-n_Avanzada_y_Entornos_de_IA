@@ -1,0 +1,23 @@
+# Entorno y secretos
+.venv/
+.env
+*.env
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Datos generados en ejecución (la muestra de data/sample sí se versiona)
+data/*.db
+data/*.db-*
+
+# Editores / SO
+.vscode/
+.idea/
+.DS_Store
