@@ -63,8 +63,11 @@ def indicios_fraude(parte: Parte, clasificacion: Clasificacion, verificacion: Ve
             indicios.append(
                 f"P-4.1: siniestro {plazos['dias_desde_alta']} días después del alta con un importe de {euros(importe)}."
             )
-    if parte.id_asegurado:
-        historial = datos.historial_siniestros(parte.id_asegurado, parte.fecha_comunicacion)
+    # Si el parte no trae el asegurado, se toma el titular de la póliza: el control de
+    # frecuencia no se puede saltar omitiendo un campo del parte.
+    id_asegurado = parte.id_asegurado or (poliza.get("id_asegurado") if poliza.get("encontrada") else None)
+    if id_asegurado:
+        historial = datos.historial_siniestros(id_asegurado, parte.fecha_comunicacion)
         if historial["supera_limite_frecuencia"]:
             indicios.append(f"P-4.2: {historial['siniestros_ultimos_12_meses']} siniestros en los últimos 12 meses.")
     similares = datos.buscar_partes_similares(parte.id_parte)

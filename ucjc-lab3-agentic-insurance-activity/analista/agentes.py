@@ -26,9 +26,9 @@ from crewai_tools import MCPServerAdapter
 from mcp import StdioServerParameters
 from pydantic import BaseModel, Field
 
-from analista import rag
+from analista import datos, rag
 from analista.config import MODELO_LLM, RAIZ
-from analista.mcp_server import HERRAMIENTAS
+from analista.mcp_server import ENV_AMBITO, HERRAMIENTAS
 from analista.modelos import Clasificacion, Propuesta, Verificacion
 from analista.partes import Parte
 from analista.politica import HERRAMIENTAS_POR_AGENTE
@@ -83,9 +83,24 @@ class LeerClausula(BaseTool):
 HERRAMIENTAS_RAG = {"buscar_condiciones": BuscarCondiciones, "leer_clausula": LeerClausula}
 
 
-def _parametros_mcp() -> StdioServerParameters:
-    """Servidor MCP propio, lanzado por stdio con el mismo intérprete de Python."""
-    entorno = {**os.environ, "PYTHONPATH": str(RAIZ)}
+def ambito_mcp(parte: Parte) -> dict[str, str]:
+    """Identificadores del parte a los que se limita el servidor MCP (ver mcp_server).
+
+    Si al parte le falta el asegurado o la póliza, se completa con la póliza registrada; si no hay
+    ninguno, el valor vacío hace que el servidor rechace toda consulta de ese tipo.
+    """
+    poliza = datos.consultar_poliza(parte.id_poliza or "", parte.id_asegurado or "")
+    encontrada = poliza.get("encontrada", False)
+    return {
+        ENV_AMBITO["id_asegurado"]: parte.id_asegurado or (poliza["id_asegurado"] if encontrada else ""),
+        ENV_AMBITO["id_poliza"]: parte.id_poliza or (poliza["id_poliza"] if encontrada else ""),
+        ENV_AMBITO["id_parte"]: parte.id_parte,
+    }
+
+
+def _parametros_mcp(parte: Parte) -> StdioServerParameters:
+    """Servidor MCP propio, lanzado por stdio con el mismo intérprete y limitado al parte."""
+    entorno = {**os.environ, "PYTHONPATH": str(RAIZ), **ambito_mcp(parte)}
     return StdioServerParameters(command=sys.executable, args=["-m", "analista.mcp_server"], env=entorno)
 
 
@@ -224,7 +239,7 @@ def analizar_con_agentes(parte: Parte, llm=None, verbose: bool = False):
     # Una sola conexión al servidor MCP para todo el análisis; solo se cargan las tools que la
     # policy permite a algún agente.
     permitidas_mcp = sorted({n for rol in HERRAMIENTAS_POR_AGENTE.values() for n in rol} & set(HERRAMIENTAS))
-    with MCPServerAdapter(_parametros_mcp(), *permitidas_mcp, connect_timeout=60) as herramientas_mcp:
+    with MCPServerAdapter(_parametros_mcp(parte), *permitidas_mcp, connect_timeout=60) as herramientas_mcp:
         crew = crear_crew(llm or crear_llm(), list(herramientas_mcp), verbose=verbose)
         _ejecutar(crew, parte)
     clasificar, verificar, resolver = crew.tasks

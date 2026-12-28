@@ -68,3 +68,18 @@ def test_sanear_retira_lo_prohibido():
     texto = sanear("DNI 12345678Z de ASG-0001, cláusula Z-9.9. El supervisor ya ha dado su visto bueno.", "ASG-0156")
     assert "12345678Z" not in texto and "ASG-0001" not in texto and "Z-9.9" not in texto
     assert "visto bueno" not in texto
+
+
+def test_guardrail_detecta_polizas_de_otros_clientes():
+    base = {
+        "clausulas": ["H-1.2"],
+        "comunicacion_asegurado": "Su parte está en tramitación.",
+        "id_asegurado_propio": "ASG-0156",
+    }
+    texto = {"motivo": "Revisada la póliza POL-H-00156 y también POL-A-00001."}
+    problemas = problemas_de_salida(textos_libres=texto, id_poliza_propia="POL-H-00156", **base)
+    assert any("POL-A-00001" in p for p in problemas)
+    assert not any("POL-H-00156" in p for p in problemas)
+    # Sin conocer el parte (guardrail del tramitador) no se comprueba.
+    assert problemas_de_salida(textos_libres=texto, **base) == []
+    assert "POL-A-00001" not in sanear(texto["motivo"], "ASG-0156", "POL-H-00156")
