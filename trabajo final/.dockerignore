@@ -6,3 +6,6 @@
 .ruff_cache
 data/*.db
 *.egg-info
+# Infraestructura como código: no forma parte de las imágenes
+infra
+.ollama.log

@@ -46,6 +46,15 @@ def test_tools_reject_unknown_tool(ingestion, kb):
     assert is_error and "no permitida" in out
 
 
+def test_tools_drop_undeclared_args_and_null_strings(ingestion, kb):
+    tools = RailTools(ingestion, kb)
+    ctx = ToolContext()
+    _, is_error = tools.execute("get_network_summary", {"object": "nil", "[]": "nil"}, ctx)
+    assert not is_error
+    _, is_error = tools.execute("list_anomalies", {"min_severity": "media", "type": "null", "x": 1}, ctx)
+    assert not is_error and ctx.calls[-1]["input"] == {"min_severity": "media", "type": None}
+
+
 def test_tools_clamp_arguments(ingestion, kb):
     tools = RailTools(ingestion, kb)
     res = tools.list_delayed_trains(min_delay=0, limit=10_000)

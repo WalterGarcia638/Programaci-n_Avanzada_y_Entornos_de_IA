@@ -1,0 +1,11 @@
+# Copia este fichero a terraform.tfvars y ajusta los valores (terraform.tfvars no se sube).
+# Los secretos es mejor pasarlos como variables de entorno:
+#   export TF_VAR_grafana_admin_password='una-contraseña-larga'
+#   export TF_VAR_anthropic_api_key='...'   # solo con llm_provider = "anthropic"
+
+data_mode    = "auto"
+llm_provider = "ollama"
+ollama_model = "qwen3:8b"
+
+# Puertos distintos si ya tienes la pila de docker compose en marcha:
+# ports = { api = 18000, ui = 18501, prometheus = 19090, grafana = 13000 }

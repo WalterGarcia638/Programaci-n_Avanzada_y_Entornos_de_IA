@@ -133,6 +133,22 @@ for _tool in TOOL_DEFINITIONS:
     _tool["strict"] = True
 
 TOOL_NAMES = {t["name"] for t in TOOL_DEFINITIONS}
+TOOL_PARAMS = {t["name"]: set(t["input_schema"]["properties"]) for t in TOOL_DEFINITIONS}
+_NULL_STRINGS = {"", "null", "nil", "none"}
+
+
+def _clean_args(name: str, args: dict) -> dict:
+    """Solo los parámetros declarados en el esquema; "null" en texto se trata como nulo.
+
+    Los modelos pequeños a veces añaden claves basura o escriben null como texto. Descartarlas
+    es seguro (la lista blanca son los parámetros del esquema) y evita que la herramienta falle.
+    """
+    allowed = TOOL_PARAMS[name]
+    return {
+        k: (None if isinstance(v, str) and v.strip().lower() in _NULL_STRINGS else v)
+        for k, v in args.items()
+        if k in allowed
+    }
 
 
 def _clamp(value: Any, lo: int, hi: int, default: int) -> int:
@@ -164,6 +180,7 @@ class RailTools:
             metrics.AGENT_TOOL_CALLS.labels("desconocida", "rejected").inc()
             ctx.calls.append({"name": name, "input": args, "ok": False})
             return json.dumps({"error": f"Herramienta no permitida: {name}"}), True
+        args = _clean_args(name, args if isinstance(args, dict) else {})
         try:
             result = getattr(self, name)(ctx=ctx, **args)
             text = json.dumps(result, ensure_ascii=False, default=str)

@@ -114,9 +114,29 @@ def _block(reason: str, message: str) -> GuardrailResult:
     return GuardrailResult(allowed=False, reason=reason, message=message)
 
 
+# Citas con el formato de search_procedures ([PRO-03 · 3. Actuación inmediata]) o que lo
+# imitan ([CÓDIGO · 3.2.1]): cualquier texto entre corchetes con el separador " · ".
+CITATION_RE = re.compile(r"\[[^\[\]\n]{1,40} · [^\[\]\n]{1,120}\]")
+UNVERIFIED_CITATION = "[cita retirada: procedimiento no consultado]"
+
+
 def finalize_output(answer: str, sources: dict[str, dict]) -> str:
-    """Asegura que se citan las fuentes consultadas y añade el aviso."""
+    """Retira las citas no consultadas, asegura las consultadas y añade el aviso.
+
+    Un modelo puede inventar o copiar una cita sin haber recuperado el procedimiento.
+    Solo se publican citas de fragmentos que alguna herramienta ha devuelto en esta
+    respuesta; el resto se retiran y se avisa a la persona operadora.
+    """
     text = (answer or "").strip() or "No he podido generar una respuesta."
+    unverified = sorted({c for c in CITATION_RE.findall(text) if c not in sources})
+    if unverified:
+        metrics.GUARDRAIL_BLOCKS.labels("unverified_citation").inc(len(unverified))
+        for citation in unverified:
+            text = text.replace(citation, UNVERIFIED_CITATION)
+        text += (
+            "\n\n_Aviso del sistema: se han retirado citas a procedimientos que el asistente no "
+            "consultó. Las recomendaciones asociadas deben contrastarse con el procedimiento._"
+        )
     if sources:
         cited = [c for c in sources if c in text]
         missing = [c for c in sources if c not in text]

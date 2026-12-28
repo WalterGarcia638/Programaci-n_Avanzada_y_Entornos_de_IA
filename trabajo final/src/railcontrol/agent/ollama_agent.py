@@ -27,6 +27,14 @@ log = logging.getLogger(__name__)
 # Algunos modelos (p. ej. Qwen3) pueden dejar su razonamiento entre etiquetas <think>.
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
 
+PREFETCH_TEMPLATE = """
+
+Procedimientos recuperados automáticamente para la pregunta (resultado de search_procedures; \
+puedes citarlos copiando su campo "citation"). No contienen el estado actual de la red: \
+para eso, llama a las herramientas de datos.
+{resultado}
+"""
+
 # Herramientas en el formato de Ollama (el mismo esquema JSON que usa el agente de Claude).
 OLLAMA_TOOLS: list[dict] = [
     {
@@ -98,13 +106,21 @@ class OllamaAgent:
         return data
 
     def run(self, question: str, history: list[dict] | None = None) -> LLMResult:
-        messages: list[dict] = [{"role": "system", "content": SYSTEM_PROMPT}]
+        ctx = ToolContext()
+        system = SYSTEM_PROMPT
+        if self.s.ollama_prefetch_procedures:
+            # RAG previo: los procedimientos relacionados con la pregunta van como contexto en
+            # el mensaje de sistema. La búsqueda queda registrada (herramienta, métricas y
+            # fuentes) como cualquier otra, y el modelo decide qué datos consultar.
+            output, is_error = self.tools.execute("search_procedures", {"query": question[:500]}, ctx)
+            if not is_error:
+                system += PREFETCH_TEMPLATE.format(resultado=output)
+        messages: list[dict] = [{"role": "system", "content": system}]
         for turn in (history or [])[-6:]:  # memoria corta: últimas 3 preguntas/respuestas
             if turn.get("role") in ("user", "assistant") and turn.get("content"):
                 messages.append({"role": turn["role"], "content": str(turn["content"])[:4000]})
         messages.append({"role": "user", "content": question})
 
-        ctx = ToolContext()
         totals = {"input_tokens": 0, "output_tokens": 0}
         data: dict = {}
         for iteration in range(1, self.s.agent_max_iterations + 1):

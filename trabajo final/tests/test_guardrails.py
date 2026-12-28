@@ -48,3 +48,21 @@ def test_output_keeps_existing_citations():
 def test_rate_limiter():
     rl = RateLimiter(per_minute=2)
     assert rl.allow("a") and rl.allow("a") and not rl.allow("a") and rl.allow("b")
+
+
+def test_output_removes_unverified_citations():
+    sources = {"[PRO-01 · 1. Objeto y alcance]": {}}
+    out = finalize_output("Ver [PRO-01 · 1. Objeto y alcance] y [PRO-03 · 3. Actuación inmediata].", sources)
+    assert "[PRO-01 · 1. Objeto y alcance]" in out
+    assert "[PRO-03 · 3. Actuación inmediata]" not in out
+    assert "no consultó" in out
+
+
+def test_output_without_sources_removes_all_citations():
+    out = finalize_output("Aplica [PRO-03 · 3. Actuación inmediata].", {})
+    assert "PRO-03" not in out and DISCLAIMER in out
+
+
+def test_output_removes_imitated_citations():
+    out = finalize_output("Según [CÓDIGO · 3.2.1], escalar. Ver [enlace](http://x).", {})
+    assert "CÓDIGO" not in out and "[enlace](http://x)" in out

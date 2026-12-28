@@ -38,6 +38,24 @@ def _cliente(respuestas, peticiones):
     return httpx.Client(base_url="http://ollama.test", transport=httpx.MockTransport(manejar))
 
 
+@pytest.fixture(autouse=True)
+def _sin_rag_previo(settings):
+    # Los tests del bucle controlan cada llamada; el RAG previo se prueba aparte.
+    settings.ollama_prefetch_procedures = False
+
+
+def test_rag_previo_aporta_fuentes_aunque_el_modelo_no_busque(settings, ingestion, kb):
+    settings.ollama_prefetch_procedures = True
+    peticiones: list[dict] = []
+    cliente = _cliente([_respuesta("Respuesta sin buscar.")], peticiones)
+    res = OllamaAgent(settings, RailTools(ingestion, kb), client=cliente).run("¿Qué hago con un tren parado?")
+    assert res.ctx.calls[0]["name"] == "search_procedures"
+    assert res.ctx.sources
+    sistema, *_, ultimo = peticiones[0]["messages"]
+    assert sistema["role"] == "system" and "Procedimientos recuperados" in sistema["content"]
+    assert ultimo == {"role": "user", "content": "¿Qué hago con un tren parado?"}
+
+
 def test_herramientas_en_formato_ollama():
     assert {t["function"]["name"] for t in OLLAMA_TOOLS} == TOOL_NAMES
     assert all(t["type"] == "function" and "parameters" in t["function"] for t in OLLAMA_TOOLS)

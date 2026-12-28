@@ -41,6 +41,22 @@ jobs:
         # no necesitan red ni ANTHROPIC_API_KEY.
         run: pytest -q
 
+  iac:
+    # Comprueba que la infraestructura como código (Terraform/OpenTofu) está bien escrita.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: trabajo final/infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: opentofu/setup-opentofu@v1
+      - name: Formato
+        run: tofu fmt -check -recursive
+      - name: Validar
+        run: |
+          tofu init -backend=false -input=false
+          tofu validate
+
   docker:
     needs: test
     runs-on: ubuntu-latest

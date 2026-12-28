@@ -66,6 +66,10 @@ class Settings(BaseSettings):
     ollama_temperature: float = Field(default=0.2, ge=0, le=2)
     ollama_timeout_s: float = 300.0
     ollama_keep_alive: str = "30m"  # tiempo que el modelo sigue cargado en memoria
+    # Los modelos pequeños a veces no consultan los procedimientos antes de responder: con
+    # esta opción el código los recupera siempre para la pregunta (RAG previo) y el modelo
+    # dispone de fuentes reales que citar. Puede seguir llamando a search_procedures.
+    ollama_prefetch_procedures: bool = True
     # Opciones de Anthropic (solo con llm_provider=anthropic)
     llm_model: str = "claude-opus-5-5"
     llm_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"

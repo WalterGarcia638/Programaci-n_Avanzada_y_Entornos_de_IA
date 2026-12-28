@@ -1,0 +1,7 @@
+# Estado y caché de Terraform/OpenTofu: contienen datos de la infraestructura y secretos.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
