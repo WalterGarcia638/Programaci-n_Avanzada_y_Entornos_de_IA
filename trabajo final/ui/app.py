@@ -79,7 +79,11 @@ except httpx.HTTPError as exc:
 with st.sidebar:
     st.subheader("Sistema")
     st.write(f"API: `{API_URL}` · v{health['version']}")
-    st.write(f"Modelo: `{health['llm_model']}`" if health["llm_enabled"] else "LLM desactivado")
+    if health["llm_enabled"]:
+        proveedor = {"ollama": "Ollama (local)", "anthropic": "Anthropic"}.get(health.get("llm_provider"), "")
+        st.write(f"Modelo: `{health['llm_model']}` · {proveedor}")
+    else:
+        st.write("LLM desactivado")
     if st.button("🔄 Actualizar datos ahora", width="stretch"):
         with st.spinner("Consultando fuentes..."):
             api_post("/api/ingest", timeout=90)

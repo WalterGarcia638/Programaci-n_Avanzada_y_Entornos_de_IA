@@ -22,7 +22,7 @@ propio sistema.
  Muestra local ►│                                       ▼                                               │
                 │                         agent/tools (solo lectura) ◄── rag/index (BM25 + citas)        │
                 │                                 ▲                                                     │
-                │   agent/guardrails ─► agent/llm_agent (Claude, bucle de herramientas)                 │
+                │   agent/guardrails ─► agent/ollama_agent (modelo local) · agent/llm_agent (Claude)    │
                 │                      └► agent/offline_agent (reglas, sin LLM)                         │
                 │   monitoring/metrics ─► /metrics (Prometheus)  ·  /api/monitoring (JSON)              │
                 └───────────────▲───────────────────────────────────────────────▲───────────────────────┘
@@ -34,11 +34,11 @@ propio sistema.
 |---|---|---|
 | **Datos** | `src/railcontrol/data/` | Ingesta periódica (60 s) de Trenalia y RadarDeTrenes, normalización a modelos Pydantic, limpieza (coordenadas, retrasos imposibles, duplicados, incidencias caducadas), histórico en SQLite y respaldo con muestra local. |
 | **Anomalías** | `src/railcontrol/analysis/` | Retraso elevado, retraso atípico (z-score robusto), retraso creciente entre snapshots, focos de retraso (agrupación espacial), incidencias multiservicio (agrupando avisos repetidos por línea), retraso junto a incidencia, tren detenido y calidad del dato. Cada anomalía guarda su evidencia. |
-| **Agente** | `src/railcontrol/agent/` | Claude con 6 herramientas de solo lectura y bucle propio (métricas, límites, citas). Si no hay credenciales, un agente de reglas responde con las mismas herramientas. |
+| **Agente** | `src/railcontrol/agent/` | Modelo de lenguaje con 6 herramientas de solo lectura y bucle propio (métricas, límites, citas). Por defecto, un modelo local con **Ollama** (`qwen3:8b`); opcionalmente, **Claude** por API. Si el modelo no está disponible, un agente de reglas responde con las mismas herramientas. |
 | **Guardrails** | `agent/guardrails.py` | Inyección de instrucciones, órdenes operativas ("detén el tren…"), datos personales, longitud, límite de peticiones, máx. de iteraciones, herramientas en lista blanca y argumentos acotados, citas obligatorias y aviso legal en la salida. |
 | **RAG** | `src/railcontrol/rag/` + `knowledge_base/` | Troceado por secciones Markdown y recuperación BM25 con normalización para español. Cada fragmento se cita como `[PRO-03 · 3. Actuación inmediata]`. |
 | **UI** | `ui/app.py` | Mapa (trenes por retraso, anomalías, incidencias), KPIs, alertas, tablas, chat, informe de turno, monitorización y buscador de procedimientos. |
-| **Monitorización** | `monitoring/` | Métricas Prometheus del sistema (peticiones, latencias, errores, llamadas/tokens/latencia del LLM, herramientas, guardrails) y del dato (trenes, retrasos, incidencias, anomalías, fuentes, antigüedad). Dashboard de Grafana listo. |
+| **Monitorización** | `monitoring/` | Métricas Prometheus del sistema (peticiones, latencias, errores, llamadas/tokens/latencia del modelo, herramientas, guardrails) y del dato (trenes, retrasos, incidencias, anomalías, fuentes, antigüedad). Dashboard de Grafana listo. |
 
 ## Puesta en marcha
 
@@ -52,8 +52,8 @@ cd "trabajo final"
 ### Opción A · Docker (un solo comando)
 
 ```bash
-cp .env.example .env          # define GRAFANA_ADMIN_PASSWORD (obligatoria); opcional: ANTHROPIC_API_KEY
-docker compose up --build
+cp .env.example .env          # define GRAFANA_ADMIN_PASSWORD (obligatoria)
+docker compose up --build     # usa el Ollama instalado en el ordenador (ver «Modelo del agente»)
 ```
 
 Los puertos se publican solo en `127.0.0.1`. Para forzar ingestas desde fuera de
@@ -74,17 +74,30 @@ make api                      # terminal 1: API en http://localhost:8000
 make ui                       # terminal 2: UI en http://localhost:8501
 ```
 
-### Credenciales del LLM
+### Modelo del agente
 
-Sin credenciales, la aplicación funciona entera y el chat usa el **modo sin LLM**
-(respuestas con reglas y plantillas). Para activar Claude:
+Por defecto el agente usa un **modelo local con [Ollama](https://ollama.com)**: es
+gratuito, no necesita claves y los datos no salen del ordenador.
 
 ```bash
-ant auth login                # recomendado en local; o exporta ANTHROPIC_API_KEY
+brew install ollama           # o el instalador de https://ollama.com/download
+ollama serve                  # si no está ya en marcha como servicio
+ollama pull qwen3:8b          # unos 5 GB; con poca memoria: qwen3:4b (y RAILCONTROL_OLLAMA_MODEL)
 ```
 
-El modelo, el esfuerzo de razonamiento y los límites se configuran en `.env`
-(ver `.env.example`). Ningún secreto está en el código.
+Para usar **Claude** en su lugar, define en `.env` `RAILCONTROL_LLM_PROVIDER=anthropic`
+y las credenciales (`ant auth login` o `ANTHROPIC_API_KEY`).
+
+Si el modelo no está disponible (Ollama parado, modelo sin descargar o sin
+credenciales), la aplicación funciona entera y el chat usa el **modo sin LLM**
+(respuestas con reglas y plantillas). El motivo se indica en la respuesta.
+
+En Docker, la API usa por defecto el Ollama del ordenador (`host.docker.internal`),
+que en Mac aprovecha la GPU. Para llevarlo también en un contenedor:
+`RAILCONTROL_OLLAMA_BASE_URL=http://ollama:11434 docker compose --profile ollama up --build`.
+
+El modelo, el proveedor y los límites se configuran en `.env` (ver `.env.example`).
+Ningún secreto está en el código.
 
 ## Configuración principal
 
@@ -92,8 +105,12 @@ El modelo, el esfuerzo de razonamiento y los límites se configuran en `.env`
 |---|---|---|
 | `RAILCONTROL_DATA_MODE` | `auto` | `live` (solo APIs), `sample` (solo muestra local), `auto` (APIs con respaldo) |
 | `RAILCONTROL_INGEST_INTERVAL_S` | `60` | Intervalo de ingesta (mínimo 20 s por los límites de las APIs) |
-| `RAILCONTROL_LLM_MODEL` | `claude-opus-5-5` | Modelo del agente |
-| `RAILCONTROL_LLM_EFFORT` | `medium` | Esfuerzo de razonamiento (`low` … `max`) |
+| `RAILCONTROL_LLM_PROVIDER` | `ollama` | `ollama` (modelo local) o `anthropic` (Claude) |
+| `RAILCONTROL_OLLAMA_MODEL` | `qwen3:8b` | Modelo de Ollama |
+| `RAILCONTROL_OLLAMA_BASE_URL` | `http://localhost:11434` | Dirección del servidor de Ollama |
+| `RAILCONTROL_OLLAMA_THINK` | `false` | Razonamiento del modelo (más calidad, más lento) |
+| `RAILCONTROL_LLM_MODEL` | `claude-opus-5-5` | Modelo de Claude (con `anthropic`) |
+| `RAILCONTROL_LLM_EFFORT` | `medium` | Esfuerzo de razonamiento de Claude (`low` … `max`) |
 | `RAILCONTROL_AGENT_MAX_ITERATIONS` | `6` | Máximo de pasos herramienta→modelo por respuesta |
 | `RAILCONTROL_DELAY_*_MIN` | `15/30/60` | Umbrales de retraso (media/alta/crítica) |
 
@@ -140,12 +157,12 @@ tests/                 Pruebas unitarias y de integración (pytest)
 ## Pruebas y calidad
 
 ```bash
-make test                     # 53 tests: datos, anomalías, RAG, guardrails, agente y API
+make test                     # 63 tests: datos, anomalías, RAG, guardrails, agentes y API
 make lint                     # ruff
 ```
 
-Los tests no necesitan red ni clave de API: usan `data/sample` y un cliente de
-Claude simulado para probar el bucle del agente.
+Los tests no necesitan red, ni Ollama, ni clave de API: usan `data/sample` y
+clientes simulados de Ollama y de Claude para probar el bucle del agente.
 
 La CI (`.github/workflows/ci.yml`) ejecuta lint y tests, construye las imágenes y
 lanza una prueba de humo de la API con Docker en cada *push* y *pull request*.

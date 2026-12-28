@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass, field
 from railcontrol.agent.guardrails import check_input, finalize_output
 from railcontrol.agent.llm_agent import ClaudeAgent, LLMUnavailableError
 from railcontrol.agent.offline_agent import OfflineAgent
+from railcontrol.agent.ollama_agent import OllamaAgent
 from railcontrol.agent.prompts import BRIEFING_PROMPT
 from railcontrol.agent.tools import RailTools, ToolContext
 from railcontrol.config import Settings
@@ -32,13 +33,20 @@ class AgentAnswer:
         return asdict(self)
 
 
+def create_llm_agent(settings: Settings, tools: RailTools) -> ClaudeAgent | OllamaAgent | None:
+    """Agente del proveedor configurado (``RAILCONTROL_LLM_PROVIDER``), o None sin LLM."""
+    if not settings.llm_enabled:
+        return None
+    if settings.llm_provider == "anthropic":
+        return ClaudeAgent(settings, tools)
+    return OllamaAgent(settings, tools)
+
+
 class AgentService:
-    def __init__(self, settings: Settings, tools: RailTools, llm: ClaudeAgent | None = None):
+    def __init__(self, settings: Settings, tools: RailTools, llm: ClaudeAgent | OllamaAgent | None = None):
         self.s = settings
         self.tools = tools
-        self.llm = (
-            llm if llm is not None else (ClaudeAgent(settings, tools) if settings.llm_enabled else None)
-        )
+        self.llm = llm if llm is not None else create_llm_agent(settings, tools)
         self.offline = OfflineAgent(tools)
 
     def ask(self, question: str, history: list[dict] | None = None) -> AgentAnswer:

@@ -6,6 +6,12 @@
 #   Grafana:     http://localhost:3000  (usuario admin / contraseña GRAFANA_ADMIN_PASSWORD)
 #
 # Los puertos se publican solo en 127.0.0.1: no son accesibles desde otras máquinas.
+#
+# Modelo del agente (Ollama):
+#   - Por defecto la API usa el Ollama instalado en el ordenador (host.docker.internal).
+#     En Mac es lo recomendable: Docker no puede usar la GPU de Apple y el modelo iría muy lento.
+#   - Para llevar Ollama también en un contenedor:
+#       RAILCONTROL_OLLAMA_BASE_URL=http://ollama:11434 docker compose --profile ollama up --build
 
 services:
   api:
@@ -17,6 +23,9 @@ services:
         required: false
     environment:
       RAILCONTROL_DATA_MODE: ${RAILCONTROL_DATA_MODE:-auto}
+      RAILCONTROL_OLLAMA_BASE_URL: ${RAILCONTROL_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # necesario en Linux; en Mac y Windows ya existe
     volumes:
       - railcontrol-data:/app/data
     ports:
@@ -62,7 +71,20 @@ services:
       - prometheus
     restart: unless-stopped
 
+  ollama:
+    # Opcional (perfil "ollama"): servidor de modelos en contenedor. Descarga el modelo al arrancar.
+    profiles: ["ollama"]
+    image: ollama/ollama:0.40.26
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["ollama serve & sleep 5 && ollama pull ${RAILCONTROL_OLLAMA_MODEL:-qwen3:8b} && wait"]
+    volumes:
+      - ollama-models:/root/.ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+    restart: unless-stopped
+
 volumes:
+  ollama-models:
   railcontrol-data:
   prometheus-data:
   grafana-data:

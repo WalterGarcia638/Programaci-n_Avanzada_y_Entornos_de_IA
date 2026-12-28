@@ -113,7 +113,8 @@ def create_app(services: Services | None = None, *, background: bool = True) -> 
             "data_mode": snap.mode if snap else None,
             "data_age_s": round(s.ingestion.data_age_s()) if snap else None,
             "llm_enabled": s.settings.llm_enabled,
-            "llm_model": s.settings.llm_model,
+            "llm_provider": s.settings.llm_provider if s.settings.llm_enabled else None,
+            "llm_model": s.settings.active_llm_model,
         }
 
     @app.get("/metrics", include_in_schema=False)
